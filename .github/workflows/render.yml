@@ -27,9 +27,11 @@ jobs:
             libcairo2-dev \
             libpango1.0-dev \
             pkg-config \
+            dvisvgm \
             texlive-latex-base \
             texlive-latex-extra \
             texlive-fonts-recommended
+
 
       - name: Install Python Dependencies
         run: |
