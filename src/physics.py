@@ -54,7 +54,7 @@ def simulate_double_pendulum(
     L2=1.15,
     g=9.81,
     damping=0.06,
-    y0=(0.8, 0.0, 0.5, 0.0),
+    y0=(1.65, 0.0, 1.35, 0.0),
     t_max=12.0,
     samples=1800,
 ):
