@@ -10,15 +10,18 @@ class DoublePendulumScene(Scene):
     def construct(self):
         t_max = 12.0
         sim = simulate_double_pendulum(
-            m1=1.6,
+            m1=1.5,
             m2=1.0,
-            L1=1.35,
-            L2=1.25,
-            y0=(2.1, 0.0, 2.4, 0.0),
+            L1=1.25,
+            L2=1.15,
+            g=9.81,
+            damping=0.06,
+            y0=(0.8, 0.0, 0.5, 0.0),
             t_max=t_max,
-            samples=1600,
+            samples=1800,
         )
 
+        # 1. Exam Header & Lagrangian Typography
         header = Tex(
             r"\textbf{Problem 1.} \textit{Find the equations of motion $q(t)$ for the 2-DOF system below.}",
             color="#1A1A1A",
@@ -26,7 +29,7 @@ class DoublePendulumScene(Scene):
         ).to_edge(UP, buff=0.3)
 
         sub_header = Tex(
-            r"\textit{Good news: we can ignore friction!}",
+            r"\textit{Light damping included for realistic coupled motion.}",
             color="#555555",
             font_size=20,
         ).next_to(header, DOWN, buff=0.1, aligned_edge=LEFT)
@@ -47,10 +50,11 @@ class DoublePendulumScene(Scene):
 
         self.add(header, sub_header, lagrangian, step_label)
 
+        # 2. Pendulum Assembly
         pivot = np.array([0.0, 2.35, 0.0])
         ceiling = create_ceiling_pivot(pivot)
         ref_line = DashedLine(
-            pivot, pivot + DOWN * 2.8, color="#888888", stroke_width=1.5, dash_length=0.08
+            pivot, pivot + DOWN * 2.6, color="#888888", stroke_width=1.5, dash_length=0.08
         )
         self.add(ref_line, ceiling)
 
@@ -94,20 +98,18 @@ class DoublePendulumScene(Scene):
             stroke_color="#C0392B",
             stroke_width=1.8,
             stroke_opacity=0.45,
-            dissipating_time=3.5,
+            dissipating_time=3.0,
         )
 
         self.add(trace, rod1, rod2, bob1, bob2)
 
-        y_lim = max(
-            float(np.max(np.abs(sim["th1_raw"]))),
-            float(np.max(np.abs(sim["th2_raw"]))),
-        ) * 1.15
-        y_lim = max(y_lim, 0.5)
+        # 3. Independent Plot Scales for theta_1(t) and theta_2(t)
+        y_lim1 = max(float(np.max(np.abs(sim["th1_raw"]))) * 1.15, 0.5)
+        y_lim2 = max(float(np.max(np.abs(sim["th2_raw"]))) * 1.15, 0.5)
 
         ax1 = Axes(
             x_range=[0, t_max, 2],
-            y_range=[-y_lim, y_lim, y_lim],
+            y_range=[-y_lim1, y_lim1, y_lim1],
             x_length=5.4,
             y_length=1.45,
             axis_config={"color": "#666666", "stroke_width": 1.8, "include_tip": False},
@@ -115,7 +117,7 @@ class DoublePendulumScene(Scene):
 
         ax2 = Axes(
             x_range=[0, t_max, 2],
-            y_range=[-y_lim, y_lim, y_lim],
+            y_range=[-y_lim2, y_lim2, y_lim2],
             x_length=5.4,
             y_length=1.45,
             axis_config={"color": "#666666", "stroke_width": 1.8, "include_tip": False},
@@ -174,6 +176,5 @@ class DoublePendulumScene(Scene):
         self.play(t_tracker.animate.set_value(t_max), run_time=t_max, rate_func=linear)
 
 
-# Alias in case a workflow or test imports DoublePendulumExamScene
 DoublePendulumExamScene = DoublePendulumScene
             
