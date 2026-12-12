@@ -1,135 +1,172 @@
 import numpy as np
 from manim import *
-from src.physics import simulate_pendulum
+from physics import simulate_double_pendulum
+from components import create_ceiling_pivot
 
-class AdvancedDoublePendulumScene(Scene):
+# Warm parchment paper background matching the exam aesthetic
+config.background_color = "#F4F1EA"
+
+
+class DoublePendulumExamScene(Scene):
     def construct(self):
-        self.camera.background_color = "#0b1020"
-
+        # 1. Run Physics Simulation
         t_max = 12.0
-        fps = 60
-        t, y = simulate_pendulum(t_max=t_max, fps=fps)
-        theta1, omega1, theta2, omega2 = y
+        sim = simulate_double_pendulum(
+            m1=1.6,
+            m2=1.0,
+            L1=1.35,
+            L2=1.25,
+            y0=(2.1, 0.0, 2.4, 0.0),
+            t_max=t_max,
+            samples=1600,
+        )
 
-        L1, L2 = 2.7, 2.7
-        anchor = np.array([0.0, 2.5, 0.0])
+        # 2. Exam Header & Lagrangian Typography
+        header = Tex(
+            r"\textbf{Problem 1.} \textit{Find the equations of motion $q(t)$ for the 2-DOF system below.}",
+            color="#1A1A1A",
+            font_size=26,
+        ).to_edge(UP, buff=0.3)
 
-        idx = ValueTracker(0)
+        sub_header = Tex(
+            r"\textit{Good news: we can ignore friction!}",
+            color="#555555",
+            font_size=20,
+        ).next_to(header, DOWN, buff=0.1, aligned_edge=LEFT)
 
-        def current_index():
-            return int(np.clip(idx.get_value(), 0, len(t) - 1))
+        lagrangian = MathTex(
+            r"L = T - V = \frac{1}{2}(m_1+m_2)L_1^2\dot{\theta}_1^2 + \frac{1}{2}m_2 L_2^2\dot{\theta}_2^2 "
+            r"+ m_2 L_1 L_2 \dot{\theta}_1\dot{\theta}_2\cos(\theta_1-\theta_2) "
+            r"+ (m_1+m_2)g L_1\cos\theta_1 + m_2 g L_2\cos\theta_2",
+            color="#1A1A1A",
+            font_size=19,
+        ).shift(DOWN * 0.65)
+
+        step_label = Tex(
+            r"\textbf{Solution.} $\therefore q(t) =$",
+            color="#1A1A1A",
+            font_size=22,
+        ).next_to(lagrangian, DOWN, buff=0.25, aligned_edge=LEFT)
+
+        self.add(header, sub_header, lagrangian, step_label)
+
+        # 3. Mechanical Assembly Setup
+        pivot = np.array([0.0, 2.35, 0.0])
+        ceiling = create_ceiling_pivot(pivot)
+        ref_line = DashedLine(
+            pivot, pivot + DOWN * 2.8, color="#888888", stroke_width=1.5, dash_length=0.08
+        )
+        self.add(ref_line, ceiling)
+
+        t_tracker = ValueTracker(0.0)
 
         def get_p1():
-            i = current_index()
-            return anchor + np.array([
-                L1 * np.sin(theta1[i]),
-                -L1 * np.cos(theta1[i]),
-                0.0
-            ])
+            x1, y1 = sim["pos1"](t_tracker.get_value())
+            return pivot + np.array([x1, y1, 0.0])
 
         def get_p2():
-            i = current_index()
-            p1 = get_p1()
-            return p1 + np.array([
-                L2 * np.sin(theta2[i]),
-                -L2 * np.cos(theta2[i]),
-                0.0
-            ])
+            x2, y2 = sim["pos2"](t_tracker.get_value())
+            return pivot + np.array([x2, y2, 0.0])
 
-        # Background grid
-        grid = NumberPlane(
-            x_range=(-8, 8, 1),
-            y_range=(-5, 6, 1),
-            background_line_style={
-                "stroke_color": BLUE_D,
-                "stroke_width": 0.5,
-                "stroke_opacity": 0.25
-            }
+        # Rods & Bobs
+        rod1 = always_redraw(
+            lambda: Line(pivot, get_p1(), color="#1A1A1A", stroke_width=3.5)
         )
-        grid.set_opacity(0.35)
-        self.add(grid)
-
-        # Pivot and rods
-        pivot = Dot(anchor, radius=0.18, color=WHITE)
-        bob1 = Dot(point=get_p1(), radius=0.18, color=BLUE)
-        bob2 = Dot(point=get_p2(), radius=0.20, color=RED)
-
-        rod1 = always_redraw(lambda: Line(anchor, bob1.get_center(), stroke_width=4, color=WHITE))
-        rod2 = always_redraw(lambda: Line(bob1.get_center(), bob2.get_center(), stroke_width=4, color=WHITE))
-
-        bob1.add_updater(lambda m: m.move_to(get_p1()))
-        bob2.add_updater(lambda m: m.move_to(get_p2()))
-
-        # Trail of the second bob
-        trail_points = []
-        trail = always_redraw(lambda: self._draw_trail(trail_points, current_index()))
-
-        def record_trail():
-            trail_points.append(get_p2().copy())
-            if len(trail_points) > 120:
-                trail_points.pop(0)
-
-        # Dynamic angle labels
-        theta1_label = DecimalNumber(
-            0,
-            num_decimal_places=2,
-            include_sign=True
-        ).to_corner(UL).shift(0.7 * RIGHT + 0.2 * DOWN)
-        theta2_label = DecimalNumber(
-            0,
-            num_decimal_places=2,
-            include_sign=True
-        ).to_corner(UR).shift(0.7 * LEFT + 0.2 * DOWN)
-
-        theta1_text = Text(r"$\theta_1$").next_to(theta1_label, LEFT, buff=0.2)
-        theta2_text = Text(r"$\theta_2$").next_to(theta2_label, LEFT, buff=0.2)
-
-        theta1_label.add_updater(lambda d: d.set_value(theta1[current_index()]))
-        theta2_label.add_updater(lambda d: d.set_value(theta2[current_index()]))
-
-        # Optional energy readout
-        energy_label = DecimalNumber(
-            0,
-            num_decimal_places=2
-        ).to_corner(UR).shift(0.7 * LEFT + 1.1 * DOWN)
-        energy_label.set_color(YELLOW)
-
-        def get_total_energy():
-            i = current_index()
-            th1, w1, th2, w2 = theta1[i], omega1[i], theta2[i], omega2[i]
-            l1, l2 = L1, L2
-            # approximate mechanical energy
-            v1 = l1 * w1
-            v2 = np.hypot(
-                l1 * w1,
-                l2 * w2
-            )
-            pe = 9.81 * (
-                l1 * np.cos(th1) +
-                l2 * np.cos(th2)
-            )
-            ke = 0.5 * (v1**2 + v2**2)
-            return ke - pe
-
-        energy_label.add_updater(lambda d: d.set_value(get_total_energy()))
-
-        title = Tex("Advanced Double Pendulum").scale(0.9).to_edge(UP)
-        self.add(title, pivot, rod1, rod2, bob1, bob2, theta1_label, theta2_label, theta1_text, theta2_text, energy_label)
-
-        # Add the trail after main objects
-        self.add(trail)
-
-        self.play(
-            idx.animate.set_value(len(t) - 1),
-            run_time=t_max,
-            rate_func=linear
+        rod2 = always_redraw(
+            lambda: Line(get_p1(), get_p2(), color="#1A1A1A", stroke_width=3.5)
+        )
+        bob1 = always_redraw(
+            lambda: Circle(
+                radius=0.18, color="#1A1A1A", fill_color="#2980B9", fill_opacity=0.95, stroke_width=2.5
+            ).move_to(get_p1())
+        )
+        bob2 = always_redraw(
+            lambda: Circle(
+                radius=0.15, color="#1A1A1A", fill_color="#C0392B", fill_opacity=0.95, stroke_width=2.5
+            ).move_to(get_p2())
         )
 
-    def _draw_trail(self, trail_points, current_index):
-        if len(trail_points) < 2:
-            return VMobject()
+        # Chaotic Tip Trajectory Trace
+        trace = TracedPath(
+            get_p2,
+            stroke_color="#C0392B",
+            stroke_width=1.8,
+            stroke_opacity=0.45,
+            dissipating_time=3.5,
+        )
 
-        path = VMobject()
-        path.set_points_as_corners([np.array(p) for p in trail_points])
-        path.set_stroke(color=YELLOW, width=2.5, opacity=0.9)
-        return path
+        self.add(trace, rod1, rod2, bob1, bob2)
+
+        # 4. Live Generalized Coordinate Plots: theta_1(t) and theta_2(t)
+        y_lim = max(np.max(np.abs(sim["th1_raw"])), np.max(np.abs(sim["th2_raw"]))) * 1.15
+
+        ax1 = Axes(
+            x_range=[0, t_max, 2],
+            y_range=[-y_lim, y_lim, y_lim],
+            x_length=5.4,
+            y_length=1.45,
+            axis_config={"color": "#666666", "stroke_width": 1.8, "include_tip": False},
+        ).to_corner(DL, buff=0.45)
+
+        ax2 = Axes(
+            x_range=[0, t_max, 2],
+            y_range=[-y_lim, y_lim, y_lim],
+            x_length=5.4,
+            y_length=1.45,
+            axis_config={"color": "#666666", "stroke_width": 1.8, "include_tip": False},
+        ).to_corner(DR, buff=0.45)
+
+        lbl1 = MathTex(r"\theta_1(t)", color="#2980B9", font_size=22).next_to(
+            ax1, UP, buff=0.08, aligned_edge=LEFT
+        )
+        lbl2 = MathTex(r"\theta_2(t)", color="#C0392B", font_size=22).next_to(
+            ax2, UP, buff=0.08, aligned_edge=LEFT
+        )
+        self.add(ax1, ax2, lbl1, lbl2)
+
+        # Precompute full curves once for O(1) per-frame slicing
+        full_curve1 = ax1.plot(
+            lambda tau: float(sim["th1"](tau)),
+            x_range=[0, t_max],
+            color="#2980B9",
+            stroke_width=2.4,
+            use_smoothing=False,
+        )
+        full_curve2 = ax2.plot(
+            lambda tau: float(sim["th2"](tau)),
+            x_range=[0, t_max],
+            color="#C0392B",
+            stroke_width=2.4,
+            use_smoothing=False,
+        )
+
+        partial_curve1 = full_curve1.copy()
+        partial_curve2 = full_curve2.copy()
+
+        def update_curves(mob):
+            alpha = np.clip(t_tracker.get_value() / t_max, 0.001, 1.0)
+            partial_curve1.pointwise_become_partial(full_curve1, 0.0, alpha)
+            partial_curve2.pointwise_become_partial(full_curve2, 0.0, alpha)
+
+        partial_curve1.add_updater(update_curves)
+
+        dot1 = always_redraw(
+            lambda: Dot(
+                ax1.c2p(t_tracker.get_value(), float(sim["th1"](t_tracker.get_value()))),
+                color="#2980B9",
+                radius=0.055,
+            )
+        )
+        dot2 = always_redraw(
+            lambda: Dot(
+                ax2.c2p(t_tracker.get_value(), float(sim["th2"](t_tracker.get_value()))),
+                color="#C0392B",
+                radius=0.055,
+            )
+        )
+
+        self.add(partial_curve1, partial_curve2, dot1, dot2)
+
+        # 5. Execute Render
+        self.play(t_tracker.animate.set_value(t_max), run_time=t_max, rate_func=linear)
+        
