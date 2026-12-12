@@ -24,3 +24,4 @@ The animation outputs are written to the `media/` directory.
 ## CI
 
 The GitHub Actions workflow renders the scene automatically on pushes to `main` and uploads the generated video as an artifact.
+
