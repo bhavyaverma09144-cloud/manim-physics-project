@@ -3,13 +3,11 @@ from manim import *
 from physics import simulate_double_pendulum
 from components import create_ceiling_pivot
 
-# Warm parchment paper background matching the exam aesthetic
 config.background_color = "#F4F1EA"
 
 
-class DoublePendulumExamScene(Scene):
+class DoublePendulumScene(Scene):
     def construct(self):
-        # 1. Run Physics Simulation
         t_max = 12.0
         sim = simulate_double_pendulum(
             m1=1.6,
@@ -21,7 +19,6 @@ class DoublePendulumExamScene(Scene):
             samples=1600,
         )
 
-        # 2. Exam Header & Lagrangian Typography
         header = Tex(
             r"\textbf{Problem 1.} \textit{Find the equations of motion $q(t)$ for the 2-DOF system below.}",
             color="#1A1A1A",
@@ -50,7 +47,6 @@ class DoublePendulumExamScene(Scene):
 
         self.add(header, sub_header, lagrangian, step_label)
 
-        # 3. Mechanical Assembly Setup
         pivot = np.array([0.0, 2.35, 0.0])
         ceiling = create_ceiling_pivot(pivot)
         ref_line = DashedLine(
@@ -62,13 +58,12 @@ class DoublePendulumExamScene(Scene):
 
         def get_p1():
             x1, y1 = sim["pos1"](t_tracker.get_value())
-            return pivot + np.array([x1, y1, 0.0])
+            return pivot + np.array([float(x1), float(y1), 0.0])
 
         def get_p2():
             x2, y2 = sim["pos2"](t_tracker.get_value())
-            return pivot + np.array([x2, y2, 0.0])
+            return pivot + np.array([float(x2), float(y2), 0.0])
 
-        # Rods & Bobs
         rod1 = always_redraw(
             lambda: Line(pivot, get_p1(), color="#1A1A1A", stroke_width=3.5)
         )
@@ -77,16 +72,23 @@ class DoublePendulumExamScene(Scene):
         )
         bob1 = always_redraw(
             lambda: Circle(
-                radius=0.18, color="#1A1A1A", fill_color="#2980B9", fill_opacity=0.95, stroke_width=2.5
+                radius=0.18,
+                color="#1A1A1A",
+                fill_color="#2980B9",
+                fill_opacity=0.95,
+                stroke_width=2.5,
             ).move_to(get_p1())
         )
         bob2 = always_redraw(
             lambda: Circle(
-                radius=0.15, color="#1A1A1A", fill_color="#C0392B", fill_opacity=0.95, stroke_width=2.5
+                radius=0.15,
+                color="#1A1A1A",
+                fill_color="#C0392B",
+                fill_opacity=0.95,
+                stroke_width=2.5,
             ).move_to(get_p2())
         )
 
-        # Chaotic Tip Trajectory Trace
         trace = TracedPath(
             get_p2,
             stroke_color="#C0392B",
@@ -97,8 +99,11 @@ class DoublePendulumExamScene(Scene):
 
         self.add(trace, rod1, rod2, bob1, bob2)
 
-        # 4. Live Generalized Coordinate Plots: theta_1(t) and theta_2(t)
-        y_lim = max(np.max(np.abs(sim["th1_raw"])), np.max(np.abs(sim["th2_raw"]))) * 1.15
+        y_lim = max(
+            float(np.max(np.abs(sim["th1_raw"]))),
+            float(np.max(np.abs(sim["th2_raw"]))),
+        ) * 1.15
+        y_lim = max(y_lim, 0.5)
 
         ax1 = Axes(
             x_range=[0, t_max, 2],
@@ -124,7 +129,6 @@ class DoublePendulumExamScene(Scene):
         )
         self.add(ax1, ax2, lbl1, lbl2)
 
-        # Precompute full curves once for O(1) per-frame slicing
         full_curve1 = ax1.plot(
             lambda tau: float(sim["th1"](tau)),
             x_range=[0, t_max],
@@ -144,7 +148,7 @@ class DoublePendulumExamScene(Scene):
         partial_curve2 = full_curve2.copy()
 
         def update_curves(mob):
-            alpha = np.clip(t_tracker.get_value() / t_max, 0.001, 1.0)
+            alpha = float(np.clip(t_tracker.get_value() / t_max, 0.001, 1.0))
             partial_curve1.pointwise_become_partial(full_curve1, 0.0, alpha)
             partial_curve2.pointwise_become_partial(full_curve2, 0.0, alpha)
 
@@ -167,6 +171,9 @@ class DoublePendulumExamScene(Scene):
 
         self.add(partial_curve1, partial_curve2, dot1, dot2)
 
-        # 5. Execute Render
         self.play(t_tracker.animate.set_value(t_max), run_time=t_max, rate_func=linear)
-        
+
+
+# Alias in case a workflow or test imports DoublePendulumExamScene
+DoublePendulumExamScene = DoublePendulumScene
+            
