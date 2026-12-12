@@ -2,7 +2,7 @@ name: Render Double Pendulum Animation
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -22,24 +22,40 @@ jobs:
       - name: Install System Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg texlive-full libcairo2-dev libpango1.0-dev pkg-config
+          sudo apt-get install -y --no-install-recommends \
+            ffmpeg \
+            libcairo2-dev \
+            libpango1.0-dev \
+            pkg-config \
+            texlive-latex-base \
+            texlive-latex-extra \
+            texlive-fonts-recommended
 
       - name: Install Python Dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Verify src exports
+        env:
+          PYTHONPATH: src
+        run: |
+          python -c "import physics, scene; print('Imports OK:', hasattr(physics, 'simulate_double_pendulum'), hasattr(scene, 'DoublePendulumScene'))"
+
       - name: Render the animation
+        env:
+          PYTHONPATH: src
         run: |
           python -m manim -qm src/scene.py DoublePendulumScene
 
       - name: List generated media files
         run: |
-          find media -maxdepth 5 -type f | sort || true
+          find media -maxdepth 5 -type f | sort
 
       - name: Upload rendered video artifact
         uses: actions/upload-artifact@v4
         with:
           name: double-pendulum-video
-          path: media/videos/**
+          path: media/videos/scene/
           if-no-files-found: error
+          
